@@ -15,6 +15,7 @@ import {
   computeScenario,
   DEFAULT_BASE_YEAR,
   DEFAULT_INDICATOR,
+  firstAnnualCatchUp,
   isFailure,
   type RateInput,
   type Scenario,
@@ -34,11 +35,15 @@ function parseRate(value: string | null): RateInput {
   return Number.isFinite(n) && n > -0.99 && n <= 1 ? n : "trailing";
 }
 
-/** Every 5th projected year plus the convergence year, for the static table. */
+/** Every 5th projected year, plus the first annual catch-up and the row before it. */
 function tableRows(s: Scenario) {
-  const conv = s.outcome.convergenceYear;
+  const catchUpYear = firstAnnualCatchUp(s)?.year;
   return s.projection.filter(
-    (r, i) => i % 5 === 0 || r.year === conv || i === s.projection.length - 1,
+    (r, i) =>
+      i % 5 === 0 ||
+      r.year === catchUpYear ||
+      r.year + 1 === catchUpYear ||
+      i === s.projection.length - 1,
   );
 }
 

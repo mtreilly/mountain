@@ -29,7 +29,7 @@ const get = (path: string, headers: Record<string, string> = {}) =>
 interface ApiBody {
   error: { code: string };
   summary: string;
-  convergence: { year: number | null };
+  convergence: { year: number | null; years: number };
   convergence_year: number | null;
   scenario: { projection_start_year: number; chaser_growth_basis: string };
   series: { observed: unknown[]; projection: unknown[] };
@@ -168,6 +168,35 @@ async function testComparePages() {
   assert.ok((browserAccept.headers.get("content-type") ?? "").startsWith("text/html"));
 }
 
+async function testPolandUkCatchUpUsesTheObservedBaselineAndAnnualRows() {
+  const params = "chaser=POL&target=GBR&growth_rate=0.04&target_growth_rate=0.007";
+  const api = await json(`/api/convergence?${params}`);
+  const series = api.series.projection as Array<{ year: number; chaser: number; target: number }>;
+  const annual = series.find((row) => row.chaser >= row.target);
+  assert.ok(annual, "annual catch-up is in the projection");
+  const baseline = api.latest.year;
+  const legacy = api.convergence;
+  const expectedElapsed = Number(
+    (legacy.years + api.scenario.projection_start_year - baseline).toFixed(1),
+  );
+  assert.ok(
+    api.summary.includes(`${expectedElapsed} years from the ${baseline} baseline`),
+    api.summary,
+  );
+  assert.ok(api.summary.includes(`United Kingdom is ${annual.year}.`), api.summary);
+  assert.equal(api.convergence_year, legacy.year, "preserve the existing numeric API");
+
+  const path = "/compare/poland/united-kingdom";
+  const html = await (await get(`${path}?cg=0.04&tg=0.007`)).text();
+  assert.ok(html.includes(api.summary), "HTML headline matches JSON");
+  assert.ok(html.includes(`<tr><td>${annual.year}</td>`), "HTML includes annual catch-up row");
+  const md = await (await get(`${path}.md?cg=0.04&tg=0.007`)).text();
+  assert.ok(md.includes(api.summary), "Markdown headline matches JSON");
+  assert.ok(md.includes(`| ${annual.year} |`), "Markdown includes annual catch-up row");
+  const svg = await (await get(`/api/chart.svg?${params}`)).text();
+  assert.match(svg, new RegExp(`<text class="conv-label"[^>]*>${annual.year}</text>`));
+}
+
 async function testDiscoveryFilesResolve() {
   const sitemap = await (await get("/sitemap.xml")).text();
   const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
@@ -208,6 +237,7 @@ async function main() {
     testApiValidation,
     testChartSvg,
     testComparePages,
+    testPolandUkCatchUpUsesTheObservedBaselineAndAnnualRows,
     testDiscoveryFilesResolve,
   ]) {
     await test();

@@ -1,5 +1,5 @@
 import { formatMetricValue } from "../../src/lib/convergence";
-import type { Scenario } from "./scenario";
+import { firstAnnualCatchUp, type Scenario } from "./scenario";
 
 export function escapeXml(s: string) {
   return s
@@ -74,7 +74,7 @@ export function scenarioChartSvg(
     );
   }
 
-  const convergenceYear = s.outcome.convergenceYear;
+  const convergenceYear = firstAnnualCatchUp(s)?.year;
   const marker =
     convergenceYear != null && convergenceYear >= firstYear && convergenceYear <= lastYear
       ? `<line class="conv" x1="${x(convergenceYear).toFixed(1)}" x2="${x(convergenceYear).toFixed(1)}" y1="${PLOT.top}" y2="${H - PLOT.bottom}"/>` +

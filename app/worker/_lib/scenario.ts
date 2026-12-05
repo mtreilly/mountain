@@ -5,6 +5,7 @@ import {
   latestCommonPoint,
   type PairPoint,
   type YearValue,
+  yearsToConverge,
 } from "../../src/lib/convergenceModel";
 import { adjustmentFactor, getAdjustment } from "../../src/lib/countryAdjustments";
 import { calculateCagr } from "../../src/lib/implicationsMath";
@@ -346,17 +347,37 @@ export function appPath(
 
 const pct = (rate: number) => `${(rate * 100).toFixed(1)}%`;
 
-/** One factual sentence: what the scenario says, framed as an assumption. */
+/** First displayed annual point at or above the target, if behind in the shared data. */
+export function firstAnnualCatchUp(
+  s: Pick<Scenario, "handoff" | "projection">,
+): SeriesRow | undefined {
+  if (s.handoff.chaser >= s.handoff.target) return undefined;
+  return s.projection.find((row) => row.chaser >= row.target);
+}
+
+/** What the scenario says, framed as an assumption with an explicit time origin. */
 export function scenarioSummary(s: Scenario): string {
-  const { chaser, target, outcome, rates } = s;
+  const { chaser, target, handoff, rates } = s;
   const metric = s.indicator.name;
-  if (s.handoff.chaser >= s.handoff.target) {
-    return `${chaser.name} is already ahead of ${target.name} on ${metric} in the latest shared data (${s.handoff.year}).`;
+  if (handoff.chaser >= handoff.target) {
+    return `${chaser.name} is already ahead of ${target.name} on ${metric} in the latest shared data (${handoff.year}).`;
   }
   const assumption = `If ${chaser.name} grew ${pct(rates.chaser)} a year and ${target.name} ${pct(rates.target)} a year`;
-  if (outcome.convergenceYear == null) {
+  const years = yearsToConverge(handoff.chaser, handoff.target, {
+    chaserRate: rates.chaser,
+    targetRate: rates.target,
+  });
+  if (!Number.isFinite(years)) {
     return `${assumption}, ${chaser.name} would never catch up with ${target.name} on ${metric}.`;
   }
-  const years = Math.max(1, Math.round(outcome.yearsToConvergence));
-  return `${assumption}, ${chaser.name} would catch up with ${target.name} on ${metric} in about ${years} ${years === 1 ? "year" : "years"}, around ${outcome.convergenceYear}. This is a scenario, not a forecast.`;
+  const roundedYears = Number(years.toFixed(1));
+  const duration =
+    roundedYears === 0
+      ? "less than 0.1 years"
+      : `about ${roundedYears} ${roundedYears === 1 ? "year" : "years"}`;
+  const annual = firstAnnualCatchUp(s);
+  const annualNote = annual
+    ? ` The first annual projection with ${chaser.name} at or above ${target.name} is ${annual.year}.`
+    : "";
+  return `${assumption}, ${chaser.name} would catch up with ${target.name} on ${metric} in ${duration} from the ${handoff.year} baseline.${annualNote} This is a scenario, not a forecast.`;
 }
