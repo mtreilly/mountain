@@ -550,7 +550,8 @@
         "description": "A convergence scenario. It follows from the stated growth rates and is not a forecast.",
         "properties": {
           "summary": {
-            "type": "string"
+            "type": "string",
+            "description": "Human-readable result using the latest shared data year as its time origin. It names the first annual projection at or above the target if that row is available."
           },
           "chaser": {
             "type": "object"
@@ -618,10 +619,12 @@
                 "type": "boolean"
               },
               "years": {
-                "type": ["number", "null"]
+                "type": ["number", "null"],
+                "description": "Elapsed years from scenario.projection_start_year, rounded to one decimal; null if there is no catch-up."
               },
               "year": {
-                "type": ["integer", "null"]
+                "type": ["integer", "null"],
+                "description": "Modeled catch-up date rounded to the nearest calendar year, not the first annual projection at or above the target; null if there is no catch-up."
               }
             }
           },
